@@ -1,5 +1,15 @@
 # flowershow
 
+## 4.3.0
+
+### Minor Changes
+
+- d3dc760: Warn before publishing to a site that syncs from GitHub. The next push to the repository overwrites what the plugin publishes, so the plugin now asks you to confirm (once per session) and explains the two ways to publish such a site.
+
+### Patch Changes
+
+- fd30a9d: Fix "Site not found" when publishing after the site was deleted and recreated under the same name. The plugin now looks the site up again instead of needing an Obsidian restart.
+
 ## 4.2.4
 
 ### Patch Changes
