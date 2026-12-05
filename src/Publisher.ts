@@ -9,6 +9,7 @@ import {
 import {
   FlowershowClient,
   FileMetadata,
+  Site,
   SyncFilesResponse,
 } from "./FlowershowClient";
 import {
@@ -30,17 +31,61 @@ export interface PublishStatus {
 
 export type PathToHashDict = { [key: string]: string };
 
+export interface GithubSyncInfo {
+  repository: string;
+  branch: string | null;
+}
+
+export interface PublisherOptions {
+  /**
+   * Asked before the first publish of a session to a site that syncs from
+   * GitHub: the next GitHub sync overwrites what the plugin publishes.
+   * Resolve true to publish anyway.
+   */
+  confirmGithubSync?: (info: GithubSyncInfo) => Promise<boolean>;
+}
+
 export default class Publisher {
   private app: App;
   private settings: IFlowershowSettings;
   private client: FlowershowClient;
   private siteId: string | null = null;
   private username: string | null = null;
+  private githubSync: GithubSyncInfo | null = null;
+  private githubSyncConfirmed = false;
+  private options: PublisherOptions;
 
-  constructor(app: App, settings: IFlowershowSettings) {
+  constructor(
+    app: App,
+    settings: IFlowershowSettings,
+    options: PublisherOptions = {},
+  ) {
     this.app = app;
     this.settings = settings;
+    this.options = options;
     this.client = new FlowershowClient(API_URL, this.settings.flowershowToken);
+  }
+
+  private rememberSite(site: Site) {
+    this.siteId = site.id;
+    this.githubSync = site.ghRepository
+      ? { repository: site.ghRepository, branch: site.ghBranch ?? null }
+      : null;
+  }
+
+  /**
+   * A site that syncs from GitHub gets overwritten by the next sync, so ask
+   * once per session before publishing to it.
+   */
+  private async confirmGithubSyncIfNeeded(): Promise<void> {
+    if (!this.githubSync || this.githubSyncConfirmed) return;
+    const confirm = this.options.confirmGithubSync;
+    if (confirm && !(await confirm(this.githubSync))) {
+      throw new FlowershowError(
+        `Publish cancelled. Site "${this.getSiteName()}" syncs from GitHub (${this.githubSync.repository}), which would overwrite these changes.`,
+      );
+    }
+    this.githubSyncConfirmed = true;
   }
 
   /** Get the explicitly configured site name */
@@ -74,8 +119,8 @@ export default class Publisher {
     );
 
     if (existingSite) {
-      this.siteId = existingSite.site.id;
-      return this.siteId;
+      this.rememberSite(existingSite.site);
+      return existingSite.site.id;
     }
 
     return null;
@@ -264,6 +309,10 @@ export default class Publisher {
     let done = 0;
     let published = 0;
 
+    // Resolve the site (and whether it syncs from GitHub) before any upload
+    await this.ensureSite();
+    await this.confirmGithubSyncIfNeeded();
+
     const label = totalPublish > 0 ? "Publishing" : "Unpublishing";
     const progress = new Notice(`⌛ ${label} (0/${total})...`, 0);
 
@@ -446,7 +495,7 @@ export default class Publisher {
 
     // Site exists, get status from server using dry-run mode
     const siteId = existingSite.site.id;
-    this.siteId = siteId; // Cache it
+    this.rememberSite(existingSite.site); // Cache it
 
     const localFiles = this.app.vault
       .getFiles()

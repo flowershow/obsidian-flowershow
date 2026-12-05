@@ -7,6 +7,7 @@ import {
 	type PluginManifest,
 	PluginSettingTab,
 } from "obsidian";
+import { confirmGithubSync } from "src/components/GithubSyncConfirmModal";
 import { PublishStatusModal } from "src/components/PublishStatusModal";
 import { UpdateModal } from "src/components/UpdateModal";
 import { flowershowIcon } from "src/constants";
@@ -50,7 +51,7 @@ export default class Flowershow extends Plugin {
 			});
 		}
 
-		this.publisher = new Publisher(this.app, this.settings);
+		this.publisher = this.createPublisher();
 
 		this.addSettingTab(new FlowershowSettingTab(this.app, this));
 		await this.addCommands();
@@ -71,6 +72,13 @@ export default class Flowershow extends Plugin {
 		}
 	}
 
+	private createPublisher(): Publisher {
+		return new Publisher(this.app, this.settings, {
+			confirmGithubSync: (info) =>
+				confirmGithubSync(this.app, this.settings.siteName, info),
+		});
+	}
+
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
 	}
@@ -78,7 +86,7 @@ export default class Flowershow extends Plugin {
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
 		// Recreate publisher with updated settings
-		this.publisher = new Publisher(this.app, this.settings);
+		this.publisher = this.createPublisher();
 		// Clear cached modal so it picks up new publisher
 		this.publishStatusModal = null!;
 	}
