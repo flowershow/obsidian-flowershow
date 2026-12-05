@@ -78,6 +78,14 @@ export interface UserInfo {
   id?: string;
 }
 
+/** The site id no longer exists (e.g. the site was deleted on Flowershow). */
+export class SiteNotFoundError extends Error {
+  constructor() {
+    super("Site not found");
+    this.name = "SiteNotFoundError";
+  }
+}
+
 export class FlowershowClient {
   private apiUrl: string;
   private token: string;
@@ -172,6 +180,8 @@ export class FlowershowClient {
       body: JSON.stringify({ files }),
     });
 
+    if (response.status === 404) throw new SiteNotFoundError();
+
     if (response.status >= 300) {
       let error: { message?: string } = {};
       try { error = response.json; } catch (_) {}
@@ -228,6 +238,8 @@ export class FlowershowClient {
   async getSiteStatus(siteId: string): Promise<SiteStatusResponse> {
     const response = await this.apiRequest(`/api/sites/id/${siteId}/status`);
 
+    if (response.status === 404) throw new SiteNotFoundError();
+
     if (response.status >= 300) {
       let error: { message?: string } = {};
       try { error = response.json; } catch (_) {}
@@ -275,6 +287,8 @@ export class FlowershowClient {
       body: JSON.stringify({ files }),
     });
 
+    if (response.status === 404) throw new SiteNotFoundError();
+
     if (response.status >= 300) {
       let error: { message?: string } = {};
       try { error = response.json; } catch (_) {}
@@ -303,6 +317,8 @@ export class FlowershowClient {
       },
       body: JSON.stringify({ paths }),
     });
+
+    if (response.status === 404) throw new SiteNotFoundError();
 
     if (response.status >= 300) {
       let error: { message?: string } = {};
