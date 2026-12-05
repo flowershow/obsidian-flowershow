@@ -505,6 +505,7 @@ export default class Publisher {
       syncResult = await this.client.syncFiles(siteId, fileMetadata, true);
     } catch (error) {
       console.error("Error getting publish status:", error);
+      if (error instanceof SiteNotFoundError) this.siteId = null;
       throw new FlowershowError(
         `Couldn't check what changed: ${
           error instanceof Error ? error.message : String(error)

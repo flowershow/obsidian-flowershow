@@ -69,7 +69,25 @@ describe("Publisher after the site is deleted and recreated (#1206)", () => {
     const publisher = new Publisher({} as any, settings);
     await expect(
       publisher.publishBatch({ filesToDelete: ["a.md"] }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(SiteNotFoundError);
     expect(client.deleteFiles).toHaveBeenCalledTimes(2);
+  });
+
+  it("explains how to recover when the site was deleted and not recreated", async () => {
+    let deleted = false;
+    client.getSiteByName.mockImplementation(async () =>
+      deleted ? null : site("old"),
+    );
+    client.deleteFiles.mockImplementation(async () => {
+      if (deleted) throw new SiteNotFoundError();
+      return { deleted: ["a.md"], notFound: [] };
+    });
+
+    const publisher = new Publisher({} as any, settings);
+    await publisher.publishBatch({ filesToDelete: ["a.md"] });
+    deleted = true;
+    await expect(
+      publisher.publishBatch({ filesToDelete: ["a.md"] }),
+    ).rejects.toThrow(/was not found\. Create it on Flowershow first/);
   });
 });
