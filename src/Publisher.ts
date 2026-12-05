@@ -31,17 +31,63 @@ export interface PublishStatus {
 
 export type PathToHashDict = { [key: string]: string };
 
+export interface GithubSyncInfo {
+  repository: string;
+  branch: string | null;
+}
+
+export interface PublisherOptions {
+  /**
+   * Asked before publishing to a site that syncs from GitHub: the next
+   * GitHub sync overwrites what the plugin publishes. Resolve true to
+   * publish anyway. Asked once per Publisher (i.e. per settings save).
+   */
+  confirmGithubSync?: (info: GithubSyncInfo) => Promise<boolean>;
+}
+
 export default class Publisher {
   private app: App;
   private settings: IFlowershowSettings;
   private client: FlowershowClient;
   private siteId: string | null = null;
   private username: string | null = null;
+  private githubSyncConfirmed = false;
+  private options: PublisherOptions;
 
-  constructor(app: App, settings: IFlowershowSettings) {
+  constructor(
+    app: App,
+    settings: IFlowershowSettings,
+    options: PublisherOptions = {},
+  ) {
     this.app = app;
     this.settings = settings;
+    this.options = options;
     this.client = new FlowershowClient(API_URL, this.settings.flowershowToken);
+  }
+
+  /**
+   * A site that syncs from GitHub is overwritten by the next sync, so ask
+   * before publishing to it. The site is looked up afresh each time, so a
+   * GitHub connection made since the last publish is noticed.
+   */
+  private async confirmGithubSyncIfNeeded(): Promise<void> {
+    if (this.githubSyncConfirmed) return;
+    const username = await this.getUsername();
+    const lookup = await this.client.getSiteByName(
+      username,
+      this.getSiteName(),
+    );
+    const repository = lookup?.site.ghRepository;
+    if (!repository) return;
+    const confirm = this.options.confirmGithubSync;
+    const info = { repository, branch: lookup.site.ghBranch ?? null };
+    if (confirm && !(await confirm(info))) {
+      throw new FlowershowError(
+        `Publish cancelled. Site "${this.getSiteName()}" syncs from GitHub (${repository}), which would overwrite these changes.`,
+      );
+    }
+    this.client.allowGithubSyncOverwrite();
+    this.githubSyncConfirmed = true;
   }
 
   /** Get the explicitly configured site name */
@@ -282,6 +328,8 @@ export default class Publisher {
     const total = totalPublish + totalDelete;
     let done = 0;
     let published = 0;
+
+    await this.confirmGithubSyncIfNeeded();
 
     const label = totalPublish > 0 ? "Publishing" : "Unpublishing";
     const progress = new Notice(`⌛ ${label} (0/${total})...`, 0);

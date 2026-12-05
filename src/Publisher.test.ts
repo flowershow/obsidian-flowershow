@@ -8,6 +8,7 @@ const client = vi.hoisted(() => ({
   publishFiles: vi.fn(),
   uploadToR2: vi.fn(),
   getSiteStatus: vi.fn(),
+  allowGithubSyncOverwrite: vi.fn(),
 }));
 
 vi.mock("./settings", () => ({ API_URL: "https://example.test" }));
@@ -18,6 +19,7 @@ vi.mock("./FlowershowClient", async (importActual) => ({
 
 import Publisher from "./Publisher";
 import { SiteNotFoundError } from "./FlowershowClient";
+import { FlowershowError } from "./utils";
 
 const settings = {
   flowershowToken: "t",
@@ -89,5 +91,78 @@ describe("Publisher after the site is deleted and recreated (#1206)", () => {
     await expect(
       publisher.publishBatch({ filesToDelete: ["a.md"] }),
     ).rejects.toThrow(/was not found\. Create it on Flowershow first/);
+  });
+});
+
+describe("Publisher: site that syncs from GitHub", () => {
+  const githubSite = {
+    site: {
+      id: "s1",
+      projectName: "my-vault",
+      url: "https://s1.example.test",
+      ghRepository: "alice/notes",
+      ghBranch: "main",
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    client.getUserInfo.mockResolvedValue({ username: "alice" });
+    client.syncFiles.mockResolvedValue({ deleted: [] });
+    client.deleteFiles.mockResolvedValue({ deleted: ["a.md"], notFound: [] });
+  });
+
+  it("asks first, and publishes nothing if refused", async () => {
+    client.getSiteByName.mockResolvedValue(githubSite);
+    const confirm = vi.fn().mockResolvedValue(false);
+    const publisher = new Publisher({} as any, settings, {
+      confirmGithubSync: confirm,
+    });
+
+    await expect(
+      publisher.publishBatch({ filesToDelete: ["a.md"] }),
+    ).rejects.toBeInstanceOf(FlowershowError);
+    expect(confirm).toHaveBeenCalledWith({
+      repository: "alice/notes",
+      branch: "main",
+    });
+    expect(client.deleteFiles).not.toHaveBeenCalled();
+    expect(client.allowGithubSyncOverwrite).not.toHaveBeenCalled();
+  });
+
+  it("publishes once confirmed, and asks only once", async () => {
+    client.getSiteByName.mockResolvedValue(githubSite);
+    const confirm = vi.fn().mockResolvedValue(true);
+    const publisher = new Publisher({} as any, settings, {
+      confirmGithubSync: confirm,
+    });
+
+    await publisher.publishBatch({ filesToDelete: ["a.md"] });
+    await publisher.publishBatch({ filesToDelete: ["a.md"] });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(client.deleteFiles).toHaveBeenCalledTimes(2);
+    // Tells the server the user chose to publish over GitHub sync
+    expect(client.allowGithubSyncOverwrite).toHaveBeenCalledTimes(1);
+    expect(client.allowGithubSyncOverwrite.mock.invocationCallOrder[0]).toBeLessThan(
+      client.deleteFiles.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not ask for a site without GitHub, but notices a later connection", async () => {
+    client.getSiteByName.mockResolvedValue(site("s1"));
+    const confirm = vi.fn().mockResolvedValue(false);
+    const publisher = new Publisher({} as any, settings, {
+      confirmGithubSync: confirm,
+    });
+
+    await publisher.publishBatch({ filesToDelete: ["a.md"] });
+    expect(confirm).not.toHaveBeenCalled();
+
+    client.getSiteByName.mockResolvedValue(githubSite);
+    await expect(
+      publisher.publishBatch({ filesToDelete: ["a.md"] }),
+    ).rejects.toBeInstanceOf(FlowershowError);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(client.deleteFiles).toHaveBeenCalledTimes(1);
   });
 });
