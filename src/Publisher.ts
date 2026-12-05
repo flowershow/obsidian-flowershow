@@ -86,6 +86,7 @@ export default class Publisher {
         `Publish cancelled. Site "${this.getSiteName()}" syncs from GitHub (${repository}), which would overwrite these changes.`,
       );
     }
+    this.client.allowGithubSyncOverwrite();
     this.githubSyncConfirmed = true;
   }
 

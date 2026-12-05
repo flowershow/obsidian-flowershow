@@ -8,6 +8,7 @@ const client = vi.hoisted(() => ({
   publishFiles: vi.fn(),
   uploadToR2: vi.fn(),
   getSiteStatus: vi.fn(),
+  allowGithubSyncOverwrite: vi.fn(),
 }));
 
 vi.mock("./settings", () => ({ API_URL: "https://example.test" }));
@@ -126,6 +127,7 @@ describe("Publisher: site that syncs from GitHub", () => {
       branch: "main",
     });
     expect(client.deleteFiles).not.toHaveBeenCalled();
+    expect(client.allowGithubSyncOverwrite).not.toHaveBeenCalled();
   });
 
   it("publishes once confirmed, and asks only once", async () => {
@@ -139,6 +141,11 @@ describe("Publisher: site that syncs from GitHub", () => {
     await publisher.publishBatch({ filesToDelete: ["a.md"] });
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(client.deleteFiles).toHaveBeenCalledTimes(2);
+    // Tells the server the user chose to publish over GitHub sync
+    expect(client.allowGithubSyncOverwrite).toHaveBeenCalledTimes(1);
+    expect(client.allowGithubSyncOverwrite.mock.invocationCallOrder[0]).toBeLessThan(
+      client.deleteFiles.mock.invocationCallOrder[0],
+    );
   });
 
   it("does not ask for a site without GitHub, but notices a later connection", async () => {

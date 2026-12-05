@@ -92,10 +92,20 @@ export class SiteNotFoundError extends Error {
 export class FlowershowClient {
   private apiUrl: string;
   private token: string;
+  private githubSyncOverwriteAllowed = false;
 
   constructor(apiUrl: string, token: string) {
     this.apiUrl = apiUrl.replace(/\/$/, ""); // Remove trailing slash
     this.token = token;
+  }
+
+  /**
+   * Tell the server the user chose to publish to a site that syncs from
+   * GitHub, knowing the next sync overwrites it. Sent as a header on every
+   * later request.
+   */
+  allowGithubSyncOverwrite(): void {
+    this.githubSyncOverwriteAllowed = true;
   }
 
   /**
@@ -111,6 +121,9 @@ export class FlowershowClient {
       Authorization: `Bearer ${this.token}`,
       "X-Flowershow-Plugin-Version": process.env.FLOWERSHOW_PLUGIN_VERSION ?? "",
     };
+    if (this.githubSyncOverwriteAllowed) {
+      headers["X-Flowershow-Allow-GitHub-Sync-Overwrite"] = "true";
+    }
 
     return requestUrl({
       url,
