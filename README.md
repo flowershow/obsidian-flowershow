@@ -43,7 +43,7 @@ Use one way to publish each site:
 - **GitHub as the source**: commit your notes to the repository with a plugin such as [Obsidian Git](https://github.com/Vinzent03/obsidian-git), and don't use this plugin for that site.
 - **Obsidian only**: disconnect GitHub in the site's settings on Flowershow (copy any repo-only `config.json` or `custom.css` into your vault first), then publish from this plugin.
 
-The plugin asks you to confirm before its first publish of a session to a site that syncs from GitHub. More: [If your site already syncs from GitHub](https://flowershow.app/docs/guides/publish-obsidian-vault#if-your-site-already-syncs-from-github).
+Before publishing to a site that syncs from GitHub, the plugin asks you to confirm (once after you open Obsidian or change the plugin settings). More: [If your site already syncs from GitHub](https://flowershow.app/docs/guides/publish-obsidian-vault#if-your-site-already-syncs-from-github).
 
 ### Publication Status Panel
 

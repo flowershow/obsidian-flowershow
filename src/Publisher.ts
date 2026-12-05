@@ -309,7 +309,9 @@ export default class Publisher {
     let done = 0;
     let published = 0;
 
-    // Resolve the site (and whether it syncs from GitHub) before any upload
+    // Look the site up afresh (GitHub may have been connected since the last
+    // lookup) and check whether it syncs from GitHub before any upload
+    this.siteId = null;
     await this.ensureSite();
     await this.confirmGithubSyncIfNeeded();
 

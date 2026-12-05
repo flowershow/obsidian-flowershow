@@ -85,4 +85,27 @@ describe("Publisher: GitHub-synced site warning", () => {
     expect(confirm).not.toHaveBeenCalled();
     expect(client.deleteFiles).toHaveBeenCalledTimes(1);
   });
+
+  it("re-reads the site on each publish, so a new GitHub connection is noticed", async () => {
+    const confirm = vi.fn().mockResolvedValue(false);
+    const { publisher, client } = makePublisher(
+      { ghRepository: null, ghBranch: null },
+      confirm,
+    );
+    await publisher.publishBatch({ filesToDelete: ["note.md"] });
+
+    client.getSiteByName.mockResolvedValue({
+      site: {
+        id: "site-1",
+        url: "https://x.flowershow.me",
+        ghRepository: "alice/notes",
+        ghBranch: "main",
+      },
+    });
+    await expect(
+      publisher.publishBatch({ filesToDelete: ["note.md"] }),
+    ).rejects.toBeInstanceOf(FlowershowError);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(client.deleteFiles).toHaveBeenCalledTimes(1);
+  });
 });
