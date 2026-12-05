@@ -9,6 +9,7 @@ import {
 import {
   FlowershowClient,
   FileMetadata,
+  SiteNotFoundError,
   SyncFilesResponse,
 } from "./FlowershowClient";
 import {
@@ -235,6 +236,24 @@ export default class Publisher {
    * Publish multiple files
    */
   async publishBatch(opts: {
+    filesToPublish?: TFile[];
+    filesToDelete?: string[];
+  }): Promise<{
+    siteUrl: string;
+    filesPublished: number;
+  }> {
+    try {
+      return await this.publishBatchOnce(opts);
+    } catch (error) {
+      if (!(error instanceof SiteNotFoundError)) throw error;
+      // The cached site id is stale (the site was deleted, maybe recreated
+      // under the same name). Forget it and resolve it by name once more.
+      this.siteId = null;
+      return await this.publishBatchOnce(opts);
+    }
+  }
+
+  private async publishBatchOnce(opts: {
     filesToPublish?: TFile[];
     filesToDelete?: string[];
   }): Promise<{
