@@ -14,6 +14,9 @@ export interface Site {
   updatedAt?: string;
   fileCount?: number;
   totalSize?: number;
+  /** Set when the site syncs from a GitHub repository ("owner/repo") */
+  ghRepository?: string | null;
+  ghBranch?: string | null;
 }
 
 export interface FileMetadata {
