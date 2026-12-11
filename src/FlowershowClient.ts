@@ -1,5 +1,18 @@
 import { type RequestUrlResponse, requestUrl } from "obsidian";
 
+/** The `message` of a JSON error response body, if there is one. */
+function errorMessage(response: RequestUrlResponse): string | undefined {
+  try {
+    const body: unknown = response.json;
+    if (body && typeof body === "object" && "message" in body) {
+      return typeof body.message === "string" ? body.message : undefined;
+    }
+  } catch {
+    // The body is not JSON; the caller falls back to a status message.
+  }
+  return undefined;
+}
+
 /**
  * FlowershowClient - API client for direct publishing to Flowershow
  * Supports publishing from Obsidian plugin using Flowershow PAT tokens
@@ -141,14 +154,12 @@ export class FlowershowClient {
     const response = await this.apiRequest("/api/user");
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to get user info: ${response.status}`,
+        errorMessage(response) || `Failed to get user info: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as UserInfo;
   }
 
   /**
@@ -167,14 +178,12 @@ export class FlowershowClient {
     }
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to fetch site: ${response.status}`,
+        errorMessage(response) || `Failed to fetch site: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as { site: Site };
   }
 
   /**
@@ -199,14 +208,12 @@ export class FlowershowClient {
     if (response.status === 404) throw new SiteNotFoundError();
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to sync files: ${response.status}`,
+        errorMessage(response) || `Failed to sync files: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as SyncFilesResponse;
   }
 
   /**
@@ -257,14 +264,12 @@ export class FlowershowClient {
     if (response.status === 404) throw new SiteNotFoundError();
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to get site status: ${response.status}`,
+        errorMessage(response) || `Failed to get site status: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as SiteStatusResponse;
   }
 
   /**
@@ -274,14 +279,12 @@ export class FlowershowClient {
     const response = await this.apiRequest("/api/sites");
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to fetch sites: ${response.status}`,
+        errorMessage(response) || `Failed to fetch sites: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as { sites: Site[]; total: number };
   }
 
   /**
@@ -306,14 +309,12 @@ export class FlowershowClient {
     if (response.status === 404) throw new SiteNotFoundError();
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to publish files: ${response.status}`,
+        errorMessage(response) || `Failed to publish files: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as PublishFilesResponse;
   }
 
   /**
@@ -337,13 +338,11 @@ export class FlowershowClient {
     if (response.status === 404) throw new SiteNotFoundError();
 
     if (response.status >= 300) {
-      let error: { message?: string } = {};
-      try { error = response.json; } catch (_) {}
       throw new Error(
-        error.message || `Failed to delete files: ${response.status}`,
+        errorMessage(response) || `Failed to delete files: ${response.status}`,
       );
     }
 
-    return response.json;
+    return response.json as DeleteFilesResponse;
   }
 }

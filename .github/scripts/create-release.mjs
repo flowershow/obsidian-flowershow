@@ -1,5 +1,5 @@
 import { execSync } from "child_process";
-import { readFileSync } from "fs";
+import { appendFileSync, readFileSync } from "fs";
 
 const { version } = JSON.parse(readFileSync("./package.json", "utf8"));
 
@@ -21,5 +21,10 @@ execSync(
   `gh release create "${version}" --title="${version}" --draft main.js manifest.json styles.css`,
   { stdio: "inherit" }
 );
+
+// Tell later workflow steps which version was released, so they attest its assets
+if (process.env.GITHUB_ENV) {
+  appendFileSync(process.env.GITHUB_ENV, `RELEASED_VERSION=${version}\n`);
+}
 
 console.log(`Released version ${version}`);

@@ -188,7 +188,7 @@ export default class Publisher {
         return;
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
     // Timed out: return anyway; the follow-up status refresh will reconcile.
   }
@@ -226,7 +226,7 @@ export default class Publisher {
         return;
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
     // Timed out: return anyway; the follow-up status refresh will reconcile.
   }

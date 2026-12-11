@@ -5,14 +5,12 @@ import {
 	Platform,
 	Plugin,
 	type PluginManifest,
-	PluginSettingTab,
 } from "obsidian";
 import { confirmGithubSync } from "src/components/GithubSyncConfirmModal";
 import { PublishStatusModal } from "src/components/PublishStatusModal";
-import { UpdateModal } from "src/components/UpdateModal";
 import { flowershowIcon } from "src/constants";
 import Publisher from "src/Publisher";
-import SettingView from "src/SettingView";
+import { FlowershowSettingTab } from "src/SettingsTab";
 import { DEFAULT_SETTINGS, type IFlowershowSettings } from "src/settings";
 import { createSiteNotice, FlowershowError } from "src/utils";
 import { validateSettings } from "src/utils/publisherHelpers";
@@ -21,7 +19,7 @@ export default class Flowershow extends Plugin {
 	private startupAnalytics: string[] = [];
 	private lastLogTimestamp: number;
 	private loadTimestamp: number;
-	private publishStatusModal: PublishStatusModal;
+	private publishStatusModal: PublishStatusModal | null = null;
 	private statusBarItem: HTMLElement;
 
 	public settings: IFlowershowSettings;
@@ -39,13 +37,10 @@ export default class Flowershow extends Plugin {
 
 		await this.loadSettings();
 
-		// Show update modal for users who haven't seen v4.0 changes
-		// this.showUpdateModalIfNeeded();
-
 		if (Platform.isDesktop) {
 			this.statusBarItem = this.addStatusBarItem();
 			this.statusBarItem.addClass("mod-clickable");
-			this.statusBarItem.createEl("span", { text: "💐" });
+			this.statusBarItem.createSpan({ text: "💐" });
 			this.statusBarItem.addEventListener("click", () => {
 				this.openPublishStatusModal();
 			});
@@ -54,16 +49,12 @@ export default class Flowershow extends Plugin {
 		this.publisher = this.createPublisher();
 
 		this.addSettingTab(new FlowershowSettingTab(this.app, this));
-		await this.addCommands();
+		this.addCommands();
 
 		addIcon("flowershow-icon", flowershowIcon);
-		this.addRibbonIcon(
-			"flowershow-icon",
-			"Publish with Flowershow",
-			async () => {
-				this.openPublishStatusModal();
-			}
-		);
+		this.addRibbonIcon("flowershow-icon", "Publish with Flowershow", () => {
+			this.openPublishStatusModal();
+		});
 	}
 
 	onunload() {
@@ -80,7 +71,8 @@ export default class Flowershow extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const saved = (await this.loadData()) as Partial<IFlowershowSettings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
 	}
 
 	async saveSettings(): Promise<void> {
@@ -88,10 +80,10 @@ export default class Flowershow extends Plugin {
 		// Recreate publisher with updated settings
 		this.publisher = this.createPublisher();
 		// Clear cached modal so it picks up new publisher
-		this.publishStatusModal = null!;
+		this.publishStatusModal = null;
 	}
 
-	async addCommands() {
+	addCommands() {
 		this.addCommand({
 			id: "publish-single-note",
 			name: "Publish single note (with embeds)",
@@ -100,7 +92,7 @@ export default class Flowershow extends Plugin {
 					const currentFile = this.app.workspace.getActiveFile();
 					return !!currentFile && currentFile.extension === "md";
 				}
-				this.publishSingleNote();
+				void this.publishSingleNote();
 			},
 		});
 
@@ -111,7 +103,7 @@ export default class Flowershow extends Plugin {
 				if (checking) {
 					return true;
 				}
-				this.publishAllFiles();
+				void this.publishAllFiles();
 			},
 		});
 	}
@@ -143,14 +135,13 @@ export default class Flowershow extends Plugin {
 				result.siteUrl
 			);
 			new Notice(frag, 8000);
-		} catch (e: any) {
+		} catch (e) {
 			console.error(e);
 			if (e instanceof FlowershowError) {
 				new Notice(`❌ Can't publish note: ${e.message}`);
 			} else {
 				new Notice(`❌ Can't publish note.`);
 			}
-			throw e;
 		}
 	}
 
@@ -182,7 +173,7 @@ export default class Flowershow extends Plugin {
 				result.siteUrl
 			);
 			new Notice(frag, 8000);
-		} catch (e: any) {
+		} catch (e) {
 			console.error(e);
 			if (e instanceof FlowershowError) {
 				new Notice(`❌ Can't publish notes: ${e.message}`);
@@ -202,7 +193,6 @@ export default class Flowershow extends Plugin {
 			this.publishStatusModal = new PublishStatusModal({
 				app: this.app,
 				publisher: this.publisher,
-				settings: this.settings,
 			});
 		}
 		this.publishStatusModal.open();
@@ -216,44 +206,5 @@ export default class Flowershow extends Plugin {
 			}ms\n`
 		);
 		this.lastLogTimestamp = timestamp;
-	}
-
-	// private showUpdateModalIfNeeded() {
-	//   // Show modal if user hasn't seen any version yet (new user or upgrading from pre-4.0)
-	//   if (
-	//     !this.settings.lastSeenVersion ||
-	//     this.settings.lastSeenVersion < "4.0.0"
-	//   ) {
-	//     const modal = new UpdateModal(this.app, async () => {
-	//       // Save current version after modal is closed
-	//       this.settings.lastSeenVersion = this.manifest.version;
-	//       await this.saveSettings();
-	//     });
-	//     modal.open();
-	//   }
-	// }
-}
-
-class FlowershowSettingTab extends PluginSettingTab {
-	plugin: Flowershow;
-
-	constructor(app: App, plugin: Flowershow) {
-		super(app, plugin);
-		this.plugin = plugin;
-	}
-
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
-
-		const settingView = new SettingView(
-			containerEl,
-			this.plugin.publisher,
-			this.plugin.settings,
-			async () => {
-				await this.plugin.saveSettings();
-			}
-		);
-		settingView.initialize();
 	}
 }
