@@ -76,17 +76,14 @@ export function createSiteNotice(
   message: string,
   siteUrl?: string,
 ): DocumentFragment {
-  const frag = document.createDocumentFragment();
-  frag.append(document.createTextNode(`✅ ${message} `));
-
-  if (siteUrl) {
-    const a = document.createElement("a");
-    a.href = siteUrl;
-    a.textContent = "View site →";
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    frag.append(a);
-  }
-
-  return frag;
+  return createFragment((frag) => {
+    frag.appendText(`✅ ${message} `);
+    if (siteUrl) {
+      frag.createEl("a", {
+        text: "View site →",
+        href: siteUrl,
+        attr: { target: "_blank", rel: "noopener noreferrer" },
+      });
+    }
+  });
 }

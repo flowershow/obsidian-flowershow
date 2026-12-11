@@ -15,6 +15,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
@@ -36,3 +39,14 @@ jobs:
           publish: npm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Lets users verify the release assets were built from this repository:
+      # gh attestation verify main.js --repo flowershow/obsidian-flowershow
+      - name: Attest release assets
+        if: env.RELEASED_VERSION != ''
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css

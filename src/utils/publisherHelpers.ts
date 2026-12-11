@@ -160,10 +160,19 @@ function stripRootDirPrefix(path: string, rootDirNormalized: string): string {
 export function rewriteWikilinks(content: string, rootDir: string): string {
   if (!rootDir) return content;
   const root = normalizeRootDir(rootDir);
-  // Negative lookbehind excludes ![[embeds]]
+  // The first alternative consumes the "![" of an embed so its "[[" can't
+  // match, and is kept as is. Same effect as a (?<!!) lookbehind, which iOS
+  // before 16.4 can't parse.
   return content.replace(
-    /(?<!!)(\[\[)([^\]#|]+?)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
-    (_match, open, path, anchor, alias) => {
+    /!\[(?=\[)|(\[\[)([^\]#|]+?)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
+    (
+      match,
+      open: string | undefined,
+      path: string,
+      anchor: string | undefined,
+      alias: string | undefined,
+    ) => {
+      if (open === undefined) return match;
       const rewritten = stripRootDirPrefix(path.trim(), root);
       return `${open}${rewritten}${anchor ?? ""}${alias ?? ""}]]`;
     },
@@ -175,7 +184,7 @@ export function rewriteEmbeds(content: string, rootDir: string): string {
   const root = normalizeRootDir(rootDir);
   return content.replace(
     /!\[\[([^\]#|]+?)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
-    (_match, path, anchor, alias) => {
+    (_match, path: string, anchor: string | undefined, alias: string | undefined) => {
       const rewritten = stripRootDirPrefix(path.trim(), root);
       return `![[${rewritten}${anchor ?? ""}${alias ?? ""}]]`;
     },
@@ -187,7 +196,7 @@ export function rewriteMarkdownLinks(content: string, rootDir: string): string {
   const root = normalizeRootDir(rootDir);
   return content.replace(
     /\[([^\]]*)\]\(([^)#\s]+?)(#[^)]*)?\)/g,
-    (_match, text, url, anchor) => {
+    (_match, text: string, url: string, anchor: string | undefined) => {
       // Skip absolute URLs, protocol-relative, absolute paths, fragments, other schemes
       if (/^(https?:\/\/|ftp:\/\/|\/\/|\/|#|[a-z][a-z0-9+.-]*:)/i.test(url)) return _match;
       const rewritten = stripRootDirPrefix(url, root);
@@ -207,7 +216,7 @@ export function rewriteFrontmatterPaths(content: string, rootDir: string): strin
   const fmBlock = fmMatch[0];
   const rewrittenBlock = fmBlock.replace(
     /^([a-zA-Z_][a-zA-Z0-9_-]*:\s+)(["']?)([^\n"']+)\2$/gm,
-    (match, key, quote, value) => {
+    (match, key: string, quote: string, value: string) => {
       const rewritten = stripRootDirPrefix(value, root);
       if (rewritten === value) return match;
       return `${key}${quote}${rewritten}${quote}`;
@@ -268,7 +277,7 @@ export function rewriteBaseQueryPaths(content: string, rootDir: string): string 
   const root = normalizeRootDir(rootDir);
   return content.replace(
     /(```base\n)([\s\S]*?)(\n```)/g,
-    (_match, open, body, close) => {
+    (_match, open: string, body: string, close: string) => {
       const rewrittenBody = body.replace(
         /("([^"]+)"|'([^']+)')/g,
         (qmatch: string, _full: string, dq: string | undefined, sq: string | undefined) => {
