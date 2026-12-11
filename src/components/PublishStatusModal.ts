@@ -193,6 +193,7 @@ export class PublishStatusModal extends Modal {
   private siteId: string | null = null;
   private statusError: string | null = null;
   private loading = false;
+  private fetchGen = 0;
   private publishing = false;
   private selected = {} as Record<SectionKey, Set<string>>;
   private expanded = {} as Record<SectionKey, Set<string>>;
@@ -236,13 +237,18 @@ export class PublishStatusModal extends Modal {
   }
 
   private async fetchStatus() {
+    // The modal instance is reused across opens; only the latest fetch may
+    // update it.
+    const gen = ++this.fetchGen;
     this.loading = true;
     this.statusError = null;
     this.render();
     try {
       // Fetch site ID for the settings link
-      this.siteId = await this.publisher.getSiteId();
+      const siteId = await this.publisher.getSiteId();
       const status = await this.publisher.getPublishStatus();
+      if (gen !== this.fetchGen) return;
+      this.siteId = siteId;
       this.status = status;
       // Keep only selections that still exist in their section
       for (const spec of SECTIONS) {
@@ -253,6 +259,7 @@ export class PublishStatusModal extends Modal {
       }
       PublishStatusModal.updateCache(status, this.siteId);
     } catch (e) {
+      if (gen !== this.fetchGen) return;
       // Drop stale status so nothing (e.g. Publish all) acts on it
       this.status = null;
       PublishStatusModal.updateCache(null, this.siteId);
@@ -262,8 +269,10 @@ export class PublishStatusModal extends Modal {
           : "Couldn't check what changed. See console errors for more info.";
       console.error("Failed to fetch publish status", e);
     } finally {
-      this.loading = false;
-      this.render();
+      if (gen === this.fetchGen) {
+        this.loading = false;
+        this.render();
+      }
     }
   }
 

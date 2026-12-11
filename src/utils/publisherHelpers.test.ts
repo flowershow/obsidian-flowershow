@@ -538,6 +538,13 @@ describe("rewriteWikilinks", () => {
     expect(rewriteWikilinks("![[Public/image.png]]", "Public")).toBe("![[Public/image.png]]");
   });
 
+  it("rewrites links after an unclosed embed", () => {
+    expect(rewriteWikilinks("Type ![[ to embed.\nSee [[Public/b]]", "Public")).toBe(
+      "Type ![[ to embed.\nSee [[b]]"
+    );
+    expect(rewriteWikilinks("![[a [[Public/b]]", "Public")).toBe("![[a [[b]]");
+  });
+
   it("rewrites multiple wikilinks in one document", () => {
     const content = "See [[Public/a]] and [[Public/b]].";
     expect(rewriteWikilinks(content, "Public")).toBe("See [[a]] and [[b]].");

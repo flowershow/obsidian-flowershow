@@ -160,19 +160,19 @@ function stripRootDirPrefix(path: string, rootDirNormalized: string): string {
 export function rewriteWikilinks(content: string, rootDir: string): string {
   if (!rootDir) return content;
   const root = normalizeRootDir(rootDir);
-  // ![[embeds]] match with their "!" and are left as is (no lookbehind:
-  // iOS before 16.4 can't parse one).
+  // The first alternative consumes the "![" of an embed so its "[[" can't
+  // match, and is kept as is. Same effect as a (?<!!) lookbehind, which iOS
+  // before 16.4 can't parse.
   return content.replace(
-    /(!?)(\[\[)([^\]#|]+?)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
+    /!\[(?=\[)|(\[\[)([^\]#|]+?)(#[^\]|]*)?(\|[^\]]*)?\]\]/g,
     (
       match,
-      bang: string,
-      open: string,
+      open: string | undefined,
       path: string,
       anchor: string | undefined,
       alias: string | undefined,
     ) => {
-      if (bang) return match;
+      if (open === undefined) return match;
       const rewritten = stripRootDirPrefix(path.trim(), root);
       return `${open}${rewritten}${anchor ?? ""}${alias ?? ""}]]`;
     },
